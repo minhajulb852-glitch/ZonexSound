@@ -1,0 +1,52 @@
+name: Build ZONEX SOUND APK
+
+on:
+push:
+workflow_dispatch:
+
+jobs:
+build:
+runs-on: ubuntu-latest
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Extract Android project
+    run: |
+      unzip -q ZonexSound-2.0-FREE-project-reviewed.zip -d extracted
+      ls -la extracted/ZonexSound
+
+  - name: Setup Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
+
+  - name: Setup Android SDK
+    uses: android-actions/setup-android@v3
+
+  - name: Install Android SDK
+    run: |
+      sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      yes | sdkmanager --licenses
+
+  - name: Setup Gradle
+    uses: gradle/actions/setup-gradle@v4
+    with:
+      gradle-version: '8.9'
+
+  - name: Run tests
+    working-directory: extracted/ZonexSound
+    run: gradle testDebugUnitTest
+
+  - name: Build APK
+    working-directory: extracted/ZonexSound
+    run: gradle assembleDebug
+
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: zonex-sound-debug-apk
+      path: extracted/ZonexSound/app/build/outputs/apk/debug/*.apk
+      if-no-files-found: error
