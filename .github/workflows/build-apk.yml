@@ -5,20 +5,34 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract ZIP
+      - name: Extract Android project
         run: |
-          unzip -q ZonexSound-2.0-FREE-project-kotlin-fix.zip -d extracted
-          find extracted -name settings.gradle -o -name settings.gradle.kts
+          mkdir -p extracted
+          unzip -q ZonexSound-2.0-FREE-project-reviewed.zip -d extracted
+          find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \)
 
-      - name: Setup Java
+      - name: Find project folder
+        run: |
+          SETTINGS=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: Android Gradle project not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,25 +40,33 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install SDK
-        run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          accept-android-sdk-licenses: true
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Build Debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          PROJECT=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -1)
-          test -n "$PROJECT"
-          cd "$(dirname "$PROJECT")"
-          gradle assembleDebug
+          gradle assembleDebug --no-daemon
+
+      - name: Verify APK
+        run: |
+          APK=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" -type f -print -quit)
+          if [ -z "$APK" ]; then
+            echo "APK not generated"
+            exit 1
+          fi
+          echo "APK generated: $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZONEX-SOUND-DEBUG-APK
-          path: extracted/**/build/outputs/apk/debug/*.apk
+          name: ZONEX-SOUND-FREE-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
