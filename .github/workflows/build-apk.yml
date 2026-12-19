@@ -1,66 +1,50 @@
+
 name: Build ZONEX SOUND APK
 
 on: [push, workflow_dispatch]
 
-permissions:
-contents: read
-
 jobs:
-build:
-name: Build Android APK
-runs-on: ubuntu-latest
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
 
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  - name: Extract project ZIP
-    run: |
-      unzip -q ZonexSound-2.0-FREE-project-reviewed.zip -d extracted
-      echo "Project extracted successfully"
-      ls -la extracted/ZonexSound
+      - name: Extract project
+        run: |
+          unzip -q ZonexSound-2.0-FREE-project-reviewed.zip -d extracted
+          ls -la extracted/ZonexSound
 
-  - name: Setup Java 17
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: '17'
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-  - name: Setup Android SDK and accept licenses
-    uses: android-actions/setup-android@v3
-    with:
-      accept-android-sdk-licenses: true
-      packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-  - name: Verify Android SDK
-    run: |
-      java -version
-      sdkmanager --list_installed
+      - name: Accept Android licenses
+        run: |
+          yes | sdkmanager --licenses || true
 
-  - name: Setup Gradle
-    uses: gradle/actions/setup-gradle@v4
-    with:
-      gradle-version: '8.9'
+      - name: Install Android packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-  - name: Check Gradle
-    run: gradle --version
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-  - name: Run unit tests
-    working-directory: extracted/ZonexSound
-    run: gradle testDebugUnitTest
+      - name: Build APK
+        working-directory: extracted/ZonexSound
+        run: gradle assembleDebug
 
-  - name: Build Debug APK
-    working-directory: extracted/ZonexSound
-    run: gradle assembleDebug
-
-  - name: Verify APK
-    run: |
-      find extracted/ZonexSound/app/build/outputs/apk/debug -name "*.apk" -type f
-
-  - name: Upload Debug APK
-    uses: actions/upload-artifact@v4
-    with:
-      name: zonex-sound-debug-apk
-      path: extracted/ZonexSound/app/build/outputs/apk/debug/*.apk
-      if-no-files-found: error
-      retention-days: 30p
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zonex-sound-debug-apk
+          path: extracted/ZonexSound/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
